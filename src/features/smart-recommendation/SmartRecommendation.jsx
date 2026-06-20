@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useMotionValue, useTransform } from 'framer-motion'
 import { Heart, RefreshCw, Star, Clock, MapPin, Sun, Moon, Sunrise, Sunset, Ticket, Package } from 'lucide-react'
 import fastFoodGif from '../../assets/fast-food.gif'
 import homeScreenImage from '../../assets/xanh_food.png'
@@ -51,15 +51,36 @@ function getBuoi() {
   return { label: 'Buổi tối', Icon: Moon }
 }
 
-function RecommendationCard({ restaurant, buoiLabel, onAccept, onNext }) {
+function RecommendationCard({ restaurant, buoiLabel, exitX, onAccept, onNext }) {
+  const x = useMotionValue(0)
+  const rotate = useTransform(x, [-160, 160], [-12, 12])
+
+  const heartBg = useTransform(x, [-160, 0], ['#d4460c', '#ffffff'])
+  const nextBg = useTransform(x, [0, 160], ['#ffffff', '#64748b'])
+  const heartIconColor = useTransform(x, [-160, 0], ['#ffffff', '#94a3b8'])
+  const nextIconColor = useTransform(x, [0, 160], ['#64748b', '#ffffff'])
+  const heartScale = useTransform(x, [-160, 0], [1.4, 1])
+  const nextScale = useTransform(x, [0, 160], [1, 1.4])
+  const nextRotate = useTransform(x, [0, 160], [0, 180])
+
+  function handleDragEnd(_, info) {
+    if (info.offset.x < -80) onAccept()       // swipe left → accept (flies left)
+    else if (info.offset.x > 80) onNext()     // swipe right → next (flies right)
+  }
+
   return (
     <motion.div
       key={restaurant.name}
       initial={{ opacity: 0, y: 40, scale: 0.96 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: -20, scale: 0.96 }}
+      animate={{ opacity: 1, y: 0, scale: 1, x: 0 }}
+      exit={{ opacity: 0, x: exitX, rotate: exitX > 0 ? 20 : -20, scale: 0.85 }}
       transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-      className="w-full overflow-hidden rounded-3xl bg-white shadow-2xl"
+      drag="x"
+      dragSnapToOrigin
+      dragElastic={0.15}
+      onDragEnd={handleDragEnd}
+      style={{ x, rotate }}
+      className="w-full overflow-hidden rounded-3xl bg-white shadow-2xl cursor-grab active:cursor-grabbing"
     >
       {/* Hero image */}
       <div className="relative h-52 w-full">
@@ -110,23 +131,29 @@ function RecommendationCard({ restaurant, buoiLabel, onAccept, onNext }) {
             <span className="text-xs font-medium text-sky-600">Freeship {restaurant.freeship}</span>
           </div>
         </div>
-        <p className="text-xs font-medium text-slate-500">Hàng xóm đang ăn cái này đó 👀</p>
+        <p className="text-xs font-medium text-slate-500">💬 Xanh chọn món, chúc bạn ăn ngon!</p>
       </div>
 
       {/* Actions */}
       <div className="flex gap-4 px-4 pb-4 justify-center">
-        <button
+        <motion.button
           onClick={onAccept}
-          className="flex h-14 w-14 items-center justify-center rounded-full bg-[#d4460c] active:scale-95 transition-transform"
+          style={{ background: heartBg }}
+          className="flex h-14 w-14 items-center justify-center rounded-full shadow-sm active:scale-95 transition-transform ring-1 ring-slate-100"
         >
-          <Heart className="h-6 w-6 fill-white stroke-white" />
-        </button>
-        <button
+          <motion.span style={{ color: heartIconColor, scale: heartScale }} className="flex">
+            <Heart className="h-6 w-6 fill-current stroke-current" />
+          </motion.span>
+        </motion.button>
+        <motion.button
           onClick={onNext}
-          className="flex h-14 w-14 items-center justify-center rounded-full bg-slate-500 active:scale-95 transition-transform"
+          style={{ background: nextBg }}
+          className="flex h-14 w-14 items-center justify-center rounded-full shadow-sm active:scale-95 transition-transform ring-1 ring-slate-100"
         >
-          <RefreshCw className="h-6 w-6 text-white" />
-        </button>
+          <motion.span style={{ color: nextIconColor, scale: nextScale, rotate: nextRotate }} className="flex">
+            <RefreshCw className="h-6 w-6" />
+          </motion.span>
+        </motion.button>
       </div>
     </motion.div>
   )
@@ -135,15 +162,18 @@ function RecommendationCard({ restaurant, buoiLabel, onAccept, onNext }) {
 function SmartRecommendation() {
   const [open, setOpen] = useState(false)
   const [index, setIndex] = useState(0)
+  const [exitX, setExitX] = useState(0)
   const buoi = getBuoi()
 
   const current = restaurants[index % restaurants.length]
 
   function handleNext() {
+    setExitX(400)
     setIndex((i) => i + 1)
   }
 
   function handleAccept() {
+    setExitX(-400)
     setOpen(false)
     setIndex(0)
   }
@@ -197,15 +227,38 @@ function SmartRecommendation() {
               </div>
             </div>
 
-            <AnimatePresence mode="wait">
-              <RecommendationCard
-                key={index}
-                restaurant={current}
-                buoiLabel={buoi.label}
-                onAccept={handleAccept}
-                onNext={handleNext}
+            {/* Card stack */}
+            <div className="relative pb-5">
+              {/* Peek card 2 — furthest back */}
+              <motion.div
+                key={`peek2-${index}`}
+                className="absolute inset-0 rounded-3xl bg-white shadow-md pointer-events-none"
+                style={{ zIndex: 1 }}
+                animate={{ scale: 0.90, y: 20 }}
+                transition={{ type: 'spring', stiffness: 320, damping: 28 }}
               />
-            </AnimatePresence>
+              {/* Peek card 1 — middle */}
+              <motion.div
+                key={`peek1-${index}`}
+                className="absolute inset-0 rounded-3xl bg-white shadow-lg pointer-events-none"
+                style={{ zIndex: 2 }}
+                animate={{ scale: 0.95, y: 10 }}
+                transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+              />
+              {/* Active card */}
+              <div className="relative" style={{ zIndex: 3 }}>
+                <AnimatePresence mode="wait">
+                  <RecommendationCard
+                    key={index}
+                    restaurant={current}
+                    buoiLabel={buoi.label}
+                    exitX={exitX}
+                    onAccept={handleAccept}
+                    onNext={handleNext}
+                  />
+                </AnimatePresence>
+              </div>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
