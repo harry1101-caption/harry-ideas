@@ -264,7 +264,7 @@ function SmartRecommendation() {
       </AnimatePresence>
 
       {/* FAB */}
-      <div className="absolute right-2 bottom-[120px] inline-flex items-center justify-center">
+      <div className="absolute right-2 bottom-[156px] inline-flex items-center justify-center">
         {!open && (
           <div className="absolute bottom-full left-[-20%] mb-2 inline-flex -translate-x-1/2 flex-col whitespace-nowrap">
             <div className="rounded-full bg-gradient-to-r from-slate-800 via-slate-900 to-slate-950 px-3 py-1 text-center text-xs font-medium text-white shadow-lg ring-1 ring-white/10">
